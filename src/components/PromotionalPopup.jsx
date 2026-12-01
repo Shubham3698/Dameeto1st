@@ -1,24 +1,43 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+
+// Helper: Normal YT, youtu.be, ya YT Shorts link ko embed URL mein convert karega
+const getYouTubeEmbedUrl = (url = "") => {
+  const regExp =
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+  const match = url.match(regExp);
+  if (!match) return null;
+  return `https://www.youtube.com/embed/${match[1]}?autoplay=1&mute=1&rel=0&playsinline=1`;
+};
 
 const PromotionalPopup = ({ loading, navigate }) => {
   const [popupIndex, setPopupIndex] = useState(0);
+  const [mediaIndex, setMediaIndex] = useState(0);
   const [showPopup, setShowPopup] = useState(false);
 
+  // Touch swipe refs
+  const touchStartX = useRef(null);
+  const touchEndX = useRef(null);
+
   const popupList = [
-{
-  badge: "1st Jan Grand Prize",
-  title: "Win This Fighter Drone",
-  text: "Hit #1 on the Leaderboard by 1st January and get this LED Fighter Jet RC Drone delivered to your doorstep for FREE! ✈️🔥",
-  image: "https://i.pinimg.com/736x/72/36/18/723618d71f275f85c4292c34c31ddce9.jpg",
-  isLeaderboard: true,
-  link: "/leaderboard",
-  buttonText: "Check Live Rankings",
-},
+    {
+      badge: "1st Jan Grand Prize",
+      title: "Win This Fighter Drone",
+      text: "Hit #1 on the Leaderboard by 1st January and get this LED Fighter Jet RC Drone delivered to your doorstep for FREE! ✈️🔥",
+      media: [
+        "https://i.pinimg.com/736x/72/36/18/723618d71f275f85c4292c34c31ddce9.jpg",
+        "https://www.youtube.com/shorts/u0tUT1z0tj8?feature=share",
+      ],
+      isLeaderboard: true,
+      link: "/leaderboard",
+      buttonText: "Check Live Rankings",
+    },
     {
       badge: "Limited Drop",
       title: "10 DTF Sticker Pack",
       text: "The wait is over. Grab our first-ever Exclusive 10 DTF Sticker Pack — waterproof, ultra-crisp, pure madness.",
-      image: "https://i.pinimg.com/736x/cb/06/9e/cb069e70b3e556abd90693efb343c87f.jpg",
+      media: [
+        "https://i.pinimg.com/736x/cb/06/9e/cb069e70b3e556abd90693efb343c87f.jpg",
+      ],
       link: "/sticker-packs",
       buttonText: "Grab Pack",
     },
@@ -26,7 +45,9 @@ const PromotionalPopup = ({ loading, navigate }) => {
       badge: "Zero Cost Rewards",
       title: "Get Free Stickers",
       text: "Play Dameeto Memory, collect coins, or hit shopping targets to unlock Premium DTF Stickers for ₹0.",
-      image: "https://i.pinimg.com/736x/94/9b/e9/949be92bdc0fce7693370d4c340df5ec.jpg",
+      media: [
+        "https://i.pinimg.com/736x/94/9b/e9/949be92bdc0fce7693370d4c340df5ec.jpg",
+      ],
       link: "/memory-game",
       buttonText: "Play & Earn",
     },
@@ -34,7 +55,9 @@ const PromotionalPopup = ({ loading, navigate }) => {
       badge: "New Arrival",
       title: "Learning is Plenty",
       text: "Discover our brand new waterproof Board Books and Play Mats designed for little explorers.",
-      image: "https://i.pinimg.com/736x/ee/81/4e/ee814ed3908c65832b96e51dae1910d6.jpg",
+      media: [
+        "https://i.pinimg.com/736x/ee/81/4e/ee814ed3908c65832b96e51dae1910d6.jpg",
+      ],
       link: "/learning-products",
       buttonText: "Explore Collection",
     },
@@ -48,6 +71,11 @@ const PromotionalPopup = ({ loading, navigate }) => {
     }
   }, [loading]);
 
+  // Jab slide change ho toh carousel index 0 par reset ho
+  useEffect(() => {
+    setMediaIndex(0);
+  }, [popupIndex]);
+
   const handleNextOrClose = () => {
     if (popupIndex < popupList.length - 1) {
       setPopupIndex((prev) => prev + 1);
@@ -59,6 +87,48 @@ const PromotionalPopup = ({ loading, navigate }) => {
   if (!showPopup) return null;
 
   const currentPopup = popupList[popupIndex];
+  const mediaList =
+    currentPopup.media && currentPopup.media.length > 0
+      ? currentPopup.media
+      : currentPopup.image
+      ? [currentPopup.image]
+      : [];
+
+  const activeMedia = mediaList[mediaIndex] || "";
+  const ytEmbedUrl = getYouTubeEmbedUrl(activeMedia);
+  const hasMultipleMedia = mediaList.length > 1;
+
+  // Finger Touch Swipe Handlers
+  const handleTouchStart = (e) => {
+    if (!hasMultipleMedia) return;
+    touchEndX.current = null;
+    touchStartX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchMove = (e) => {
+    if (!hasMultipleMedia) return;
+    touchEndX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchEnd = () => {
+    if (!hasMultipleMedia || touchStartX.current === null || touchEndX.current === null) {
+      return;
+    }
+
+    const swipeDistance = touchStartX.current - touchEndX.current;
+    const minSwipeThreshold = 40;
+
+    if (swipeDistance > minSwipeThreshold) {
+      // Left swipe -> Next media
+      setMediaIndex((prev) => (prev === mediaList.length - 1 ? 0 : prev + 1));
+    } else if (swipeDistance < -minSwipeThreshold) {
+      // Right swipe -> Previous media
+      setMediaIndex((prev) => (prev === 0 ? mediaList.length - 1 : prev - 1));
+    }
+
+    touchStartX.current = null;
+    touchEndX.current = null;
+  };
 
   return (
     <div
@@ -67,7 +137,10 @@ const PromotionalPopup = ({ loading, navigate }) => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[350px] rounded-[2rem] overflow-hidden bg-slate-950 border border-white/15 shadow-[0_25px_70px_rgba(0,0,0,0.85)]"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="relative w-full max-w-[350px] rounded-[2rem] overflow-hidden bg-slate-950 border border-white/15 shadow-[0_25px_70px_rgba(0,0,0,0.85)] select-none"
       >
         {/* Top Progress Bars (Story Style) */}
         <div className="absolute top-3.5 inset-x-5 z-30 flex gap-1.5">
@@ -88,15 +161,15 @@ const PromotionalPopup = ({ loading, navigate }) => {
         </div>
 
         {/* Floating Badge + Clean SVG Close Button */}
-        <div className="absolute top-7 inset-x-4 z-30 flex items-center justify-between">
-          <span className="px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-[10px] font-bold uppercase tracking-widest text-white">
+        <div className="absolute top-7 inset-x-4 z-30 flex items-center justify-between pointer-events-none">
+          <span className="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-[10px] font-bold uppercase tracking-widest text-white pointer-events-auto">
             {currentPopup.badge}
           </span>
 
           <button
             onClick={handleNextOrClose}
             aria-label="Close"
-            className="w-9 h-9 rounded-full bg-black/45 hover:bg-[#fe3d00] backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-90"
+            className="w-9 h-9 rounded-full bg-black/50 hover:bg-[#fe3d00] backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-90 pointer-events-auto"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -114,30 +187,67 @@ const PromotionalPopup = ({ loading, navigate }) => {
           </button>
         </div>
 
-        {/* 4:5 Hero Media with Smooth Bottom Gradient */}
-        <div className="relative w-full aspect-[4/4.4] bg-slate-900 overflow-hidden">
-          {currentPopup.isLeaderboard ? (
+        {/* 4:5 Hero Media Carousel (Swipeable Image + YouTube Embed) */}
+        <div className="relative w-full aspect-[4/4.4] bg-slate-900 overflow-hidden touch-pan-y">
+          {ytEmbedUrl ? (
+            <iframe
+              key={ytEmbedUrl}
+              src={ytEmbedUrl}
+              title={currentPopup.title}
+              className="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          ) : currentPopup.isLeaderboard ? (
             <div className="w-full h-full bg-[radial-gradient(circle_at_50%_35%,rgba(254,61,0,0.35),#0f172a_72%)] flex items-center justify-center p-6">
               <img
-                src={currentPopup.image}
+                src={activeMedia}
                 alt={currentPopup.title}
+                draggable="false"
                 className="w-full h-full object-contain drop-shadow-[0_18px_30px_rgba(254,61,0,0.35)] scale-105"
               />
             </div>
           ) : (
             <img
-              src={currentPopup.image}
+              src={activeMedia}
               alt={currentPopup.title}
+              draggable="false"
               className="w-full h-full object-cover"
             />
           )}
 
-          {/* Smooth fade into dark card body */}
-          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent pointer-events-none" />
+          {/* Carousel Dots (Tap ya Swipe dono kaam karega) */}
+          {hasMultipleMedia && (
+            <div className="absolute bottom-7 inset-x-0 z-30 flex justify-center gap-1.5 pointer-events-none">
+              {mediaList.map((item, i) => {
+                const isYt = Boolean(getYouTubeEmbedUrl(item));
+                return (
+                  <button
+                    key={i}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMediaIndex(i);
+                    }}
+                    className={`h-1.5 rounded-full transition-all pointer-events-auto cursor-pointer ${
+                      i === mediaIndex
+                        ? "w-5 bg-[#fe3d00]"
+                        : "w-1.5 bg-white/50 hover:bg-white/80"
+                    }`}
+                    title={isYt ? "Video" : "Image"}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {/* Smooth fade into dark card body (hidden during YT video so controls stay clickable) */}
+          {!ytEmbedUrl && (
+            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent pointer-events-none" />
+          )}
         </div>
 
         {/* Sleek Glass Content Area */}
-        <div className="relative -mt-6 px-6 pb-6 pt-1 text-center bg-slate-950">
+        <div className="relative -mt-4 px-6 pb-6 pt-3 text-center bg-slate-950">
           <h2 className="text-[22px] font-extrabold text-white tracking-tight leading-snug mb-1.5">
             {currentPopup.title}
           </h2>
